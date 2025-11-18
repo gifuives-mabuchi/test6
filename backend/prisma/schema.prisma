@@ -1,0 +1,160 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 職員情報
+model Staff {
+  id                  String   @id @default(uuid())
+  employeeNumber      String   @unique
+  name                String
+  kanaName            String
+  email               String   @unique
+  phone               String
+  emergencyContact    String?
+  employmentType      String   // FULL_TIME, PART_TIME, CONTRACT, TEMPORARY
+  qualifications      String   // JSON配列: ["CARE_WORKER", "BEGINNER_TRAINING"]
+  skills              String   // JSON配列: スキルと習熟度
+  availableTimes      String   // JSON配列: 勤務可能時間
+  isServiceProvider   Boolean  @default(false)
+  maxVisitsPerDay     Int      @default(8)
+  transportationMethod String  @default("CAR")
+  baseLatitude        Float?
+  baseLongitude       Float?
+  performanceScore    Float    @default(50.0)
+  isActive            Boolean  @default(true)
+  hireDate            DateTime
+  notes               String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // リレーション
+  schedules           Schedule[] @relation("StaffSchedules")
+  secondStaffSchedules Schedule[] @relation("SecondStaffSchedules")
+  clients             Client[]   @relation("ServiceProviderClients")
+
+  @@index([isActive])
+  @@index([employeeNumber])
+}
+
+// 利用者情報
+model Client {
+  id                    String   @id @default(uuid())
+  clientNumber          String   @unique
+  name                  String
+  kanaName              String
+  birthDate             DateTime
+  gender                String   // MALE, FEMALE, OTHER
+  postalCode            String
+  prefecture            String
+  city                  String
+  street                String
+  building              String?
+  latitude              Float?
+  longitude             Float?
+  phone                 String
+  emergencyContactName  String
+  emergencyContactRelation String
+  emergencyContactPhone String
+  careLevel             String   // SUPPORT_1, SUPPORT_2, CARE_1-5
+  requiredCare          String   // JSON配列
+  preferredVisitTimes   String   // JSON配列
+  specialNotes          String?
+  medicalConditions     String?  // JSON配列
+  allergies             String?  // JSON配列
+  preferredStaffGender  String?  // MALE, FEMALE, NO_PREFERENCE
+  staffCompatibility    String   // JSON配列
+  contractStartDate     DateTime
+  contractEndDate       DateTime?
+  isActive              Boolean  @default(true)
+  insuranceNumber       String
+  certificationValidUntil DateTime
+  serviceProviderId     String?
+  notes                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // リレーション
+  schedules             Schedule[]
+  serviceProvider       Staff?     @relation("ServiceProviderClients", fields: [serviceProviderId], references: [id])
+
+  @@index([isActive])
+  @@index([clientNumber])
+  @@index([careLevel])
+}
+
+// スケジュール（訪問予定）
+model Schedule {
+  id                      String   @id @default(uuid())
+  clientId                String
+  staffId                 String
+  serviceType             String   // PHYSICAL_CARE, HOUSEWORK_SUPPORT, COMBINED
+  serviceDuration         String   // UNDER_20MIN, OVER_20MIN, etc.
+  scheduledDate           DateTime
+  startTime               String   // HH:mm
+  endTime                 String   // HH:mm
+  estimatedDurationMinutes Int
+  actualStartTime         String?
+  actualEndTime           String?
+  status                  String   @default("SCHEDULED")
+  additions               String   // JSON配列: 加算種別
+  serviceDetails          String   // JSON配列: サービス内容
+  specialInstructions     String?
+  travelTimeFromPrevious  Int?
+  travelDistanceFromPrevious Float?
+  ruleViolations          String   @default("[]") // JSON配列
+  serviceReport           String?  // JSON: 実施記録
+  isFirstVisit            Boolean  @default(false)
+  requiresTwoStaff        Boolean  @default(false)
+  secondStaffId           String?
+  notes                   String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  // リレーション
+  client                  Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staff                   Staff    @relation("StaffSchedules", fields: [staffId], references: [id], onDelete: Cascade)
+  secondStaff             Staff?   @relation("SecondStaffSchedules", fields: [secondStaffId], references: [id])
+
+  @@index([scheduledDate])
+  @@index([staffId])
+  @@index([clientId])
+  @@index([status])
+}
+
+// 職員パフォーマンス履歴
+model StaffPerformance {
+  id                String   @id @default(uuid())
+  staffId           String
+  date              DateTime
+  completedVisits   Int      @default(0)
+  cancelledVisits   Int      @default(0)
+  totalWorkingHours Float    @default(0)
+  averageRating     Float?
+  violations        Int      @default(0)
+  notes             String?
+  createdAt         DateTime @default(now())
+
+  @@index([staffId, date])
+}
+
+// システムログ
+model SystemLog {
+  id        String   @id @default(uuid())
+  level     String   // INFO, WARNING, ERROR
+  category  String   // SCHEDULE, OPTIMIZATION, VALIDATION
+  message   String
+  metadata  String?  // JSON
+  createdAt DateTime @default(now())
+
+  @@index([level])
+  @@index([category])
+  @@index([createdAt])
+}
